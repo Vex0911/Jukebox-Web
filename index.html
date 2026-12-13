@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="description" content="A browser-based song manager for Geometry Dash, inspired by the Jukebox Geode mod.">
+  <title>Jukebox Web</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f5a524'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%2314110f'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f5a524'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+  <a class="skip" href="#library">Skip to library</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="disc" aria-hidden="true"></span>
+      <h1>Jukebox <em>Web</em></h1>
+    </div>
+    <p class="tagline">Swap Geometry Dash songs for your own audio. Everything stays in this browser.</p>
+  </header>
+
+  <div id="banner" class="banner" role="status" hidden></div>
+  <noscript><p class="banner">Jukebox Web needs JavaScript.</p></noscript>
+
+  <main class="layout">
+    <section class="panel" aria-labelledby="import-heading">
+      <h2 id="import-heading">Import songs</h2>
+      <form id="import-form" class="import-form" novalidate>
+        <label id="dropzone" class="dropzone" for="import-files">
+          <span class="dropzone-title">Drop audio files here</span>
+          <span class="dropzone-sub">or click to browse · MP3, OGG, WAV, FLAC, M4A…</span>
+          <input id="import-files" type="file" multiple accept="audio/*,.mp3,.ogg,.wav,.flac,.m4a,.aac,.opus">
+        </label>
+        <ul id="staged" class="staged" aria-label="Files ready to import"></ul>
+
+        <div class="field">
+          <label class="field-label" for="import-id">Geometry Dash song ID</label>
+          <input id="import-id" type="number" inputmode="numeric" min="0" step="1" required placeholder="e.g. 467339">
+          <span class="field-hint">The ID of the song being replaced.</span>
+        </div>
+        <label class="check">
+          <input id="import-builtin" type="checkbox">
+          <span>Built-in Geometry Dash track (enter its track number)</span>
+        </label>
+        <div class="field">
+          <label class="field-label" for="import-offset">Start offset (ms)</label>
+          <input id="import-offset" type="number" step="1" value="0">
+          <span class="field-hint">Added to the playback position, like Jukebox.</span>
+        </div>
+        <label class="check">
+          <input id="import-activate" type="checkbox" checked>
+          <span>Use it right away (last file of the batch)</span>
+        </label>
+        <button id="import-btn" class="btn btn-primary wide" type="submit" disabled>Import</button>
+      </form>
+    </section>
+
+    <section id="library" class="panel" aria-labelledby="library-heading" tabindex="-1">
+      <div class="library-head">
+        <div>
+          <h2 id="library-heading">Library</h2>
+          <p id="summary" class="summary" aria-live="polite"></p>
+        </div>
+        <div class="toolbar">
+          <label class="visually-hidden" for="search">Search songs</label>
+          <input id="search" type="search" placeholder="Search name, artist, level or ID" autocomplete="off">
+          <label class="visually-hidden" for="sort">Sort by</label>
+          <select id="sort">
+            <option value="recent">Newest first</option>
+            <option value="name">Name</option>
+            <option value="artist">Artist</option>
+          </select>
+        </div>
+      </div>
+      <div id="song-list" class="song-list"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span id="storage-info">Browser storage</span>
+    <span>Based on <a href="https://github.com/Fleeym/jukebox">Jukebox</a> by Fleeym (MIT). Not affiliated with RobTop Games.</span>
+  </footer>
+
+  <div id="player-bar" class="player" role="region" aria-label="Player"></div>
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <dialog id="edit-dialog" class="dialog"></dialog>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
