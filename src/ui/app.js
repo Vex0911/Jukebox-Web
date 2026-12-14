@@ -60,7 +60,7 @@ export async function startApp() {
       handlers,
     });
     $('summary').textContent = stats.songs
-      ? `${stats.songs} song${stats.songs === 1 ? '' : 's'} across ${stats.ids} song ID${stats.ids === 1 ? '' : 's'} · ${formatBytes(stats.bytes)}`
+      ? `${stats.songs} song${stats.songs === 1 ? '' : 's'}${stats.ids ? ` across ${stats.ids} GD song ID${stats.ids === 1 ? '' : 's'}` : ' in your personal library'} · ${formatBytes(stats.bytes)}`
       : 'No songs yet';
     updateStorageInfo();
   }
