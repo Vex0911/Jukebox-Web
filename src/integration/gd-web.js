@@ -83,6 +83,27 @@ async function start() {
   const store = await IdbStore.open();
   const manager = new SongManager({ store, probe: probeAudio });
   await manager.init();
+
+  // Repair legacy imports that were saved with the positive built-in track
+  // number (e.g. 15) instead of Jukebox's negative built-in key (-16).
+  // Only migrate records whose name/level explicitly identifies that track,
+  // so real Newgrounds song IDs are left untouched.
+  for (const target of TARGETS) {
+    const label = target.label.toLowerCase();
+    const legacy = manager.list({ gdID: target.id, sort: 'recent' }).filter(song =>
+      [song.name, song.level].some(value =>
+        typeof value === 'string' && value.toLowerCase().includes(label)
+      )
+    );
+    for (const song of legacy) {
+      const wasActive = song.active;
+      await manager.updateSong(song.uniqueID, { gdID: target.gdID });
+      if (wasActive) await manager.setActive(target.gdID, song.uniqueID);
+      console.info('[Jukebox-Web] Repaired built-in song assignment:', song.name,
+        target.id, '→', target.gdID);
+    }
+  }
+
   const previewPlayer = new Player();
   let previewing = null;
   let selectedSongID = 18;
