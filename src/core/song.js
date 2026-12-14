@@ -8,7 +8,7 @@
  *
  * @typedef {object} SongRecord
  * @property {string} uniqueID   random 16-char ID (stable key for audio + slots)
- * @property {number} gdID       Geometry Dash song ID (negative = built-in track)
+ * @property {number|null} gdID Geometry Dash song ID (negative = built-in; null = standalone library song)
  * @property {string} name
  * @property {string} artist
  * @property {string|null} level optional level name
