@@ -34,6 +34,12 @@
         </label>
         <ul id="staged" class="staged" aria-label="Files ready to import"></ul>
 
+        <label class="field-label" for="import-mode">Import type</label>
+        <select id="import-mode" class="field-input">
+          <option value="library">Personal song library (for level assignments)</option>
+          <option value="replacement">Replace a Geometry Dash song</option>
+        </select>
+        <div id="gd-target-fields">
         <div class="field">
           <label class="field-label" for="import-id">Geometry Dash song ID</label>
           <input id="import-id" type="number" inputmode="numeric" min="0" step="1" required placeholder="e.g. 467339">
@@ -43,12 +49,13 @@
           <input id="import-builtin" type="checkbox">
           <span>Built-in Geometry Dash track (enter its track number)</span>
         </label>
+        </div>
         <div class="field">
           <label class="field-label" for="import-offset">Start offset (ms)</label>
           <input id="import-offset" type="number" step="1" value="0">
           <span class="field-hint">Added to the playback position, like Jukebox.</span>
         </div>
-        <label class="check">
+        <label class="check" id="activate-field">
           <input id="import-activate" type="checkbox" checked>
           <span>Use it right away (last file of the batch)</span>
         </label>
