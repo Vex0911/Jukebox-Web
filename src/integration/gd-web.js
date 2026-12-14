@@ -47,7 +47,7 @@ const STYLE = `
 #gdwb-jukebox-panel button,#gdwb-jukebox-panel select{cursor:pointer;border:1px solid #596273;border-radius:7px;background:#29313d;color:#fff;padding:7px 9px}
 #gdwb-jukebox-panel button:disabled{opacity:.45;cursor:default}
 #gdwb-jukebox-panel .gdwb-import{display:block;width:100%;margin:10px 0;padding:10px;border:1px dashed #78869a;border-radius:8px;color:#fff}
-#gdwb-jukebox-panel .gdwb-target{display:block;width:100%;margin:8px 0}
+#gdwb-jukebox-panel .gdwb-target,#gdwb-jukebox-panel .gdwb-custom-id{display:block;width:100%;margin:8px 0;padding:9px;border:1px solid #596273;border-radius:7px;background:#202630;color:#fff}
 #gdwb-jukebox-panel .gdwb-song{display:flex;align-items:center;gap:7px;padding:9px 0;border-top:1px solid #343a45}
 #gdwb-jukebox-panel .gdwb-song-main{min-width:0;flex:1}
 #gdwb-jukebox-panel .gdwb-song-name{overflow-wrap:anywhere;font-weight:700}
@@ -68,9 +68,13 @@ function make(tag, attrs = {}, text = '') {
 function basename(path) {
   return String(path || '').replace(/\\/g, '/').split('/').pop().toLowerCase();
 }
-function targetForSound(sound) {
+function storageIDForSound(sound) {
   const file = basename(sound?.name);
-  return TARGETS.find(target => target.files.includes(file)) || null;
+  const builtin = TARGETS.find(target => target.files.includes(file));
+  if (builtin) return builtin.gdID;
+  // GD stores downloaded custom songs as <Newgrounds song ID>.mp3.
+  const match = /^([1-9]\d*)\.mp3$/.exec(file);
+  return match ? Number(match[1]) : null;
 }
 
 async function start() {
@@ -82,6 +86,8 @@ async function start() {
   const previewPlayer = new Player();
   let previewing = null;
   let selectedSongID = 18;
+  let customSongID = '';
+  let customMode = false;
   let loadGeneration = 0;
   const replacementBuffers = new Map();
   const originals = new Map();
@@ -94,17 +100,26 @@ async function start() {
   const panel = make('section', { id: 'gdwb-jukebox-panel', 'aria-label': 'Jukebox Web library' });
   const heading = make('h2', {}, 'Jukebox Web');
   const explanation = make('p', { className: 'gdwb-note' },
-    'Replace the music for any of the 22 main Geometry Dash levels. Import an audio file for the selected level, then restart that level.');
-  const targetSelect = make('select', { className: 'gdwb-target', 'aria-label': 'Official level song' });
+    'Use replacements for the 22 built-in songs, or bind a local song to a custom song ID used by a level in the editor.');
+  const targetSelect = make('select', { className: 'gdwb-target', 'aria-label': 'Song target' });
   for (const target of TARGETS) {
     const option = make('option', { value: String(target.id) }, target.label);
     if (target.id === selectedSongID) option.selected = true;
     targetSelect.append(option);
   }
+  targetSelect.append(make('option', { value: 'custom' }, 'Custom song ID (Editor)'));
+  const customIDInput = make('input', {
+    className: 'gdwb-custom-id', type: 'number', min: '1', max: '2147483647', step: '1',
+    placeholder: 'Enter the custom song ID used in Level Settings',
+    'aria-label': 'Custom song ID'
+  });
+  customIDInput.hidden = true;
   const fileInput = make('input', { className: 'gdwb-import', type: 'file', accept: 'audio/*,.mp3,.ogg,.wav,.flac,.m4a,.aac,.opus' });
   const status = make('p', { className: 'gdwb-status', role: 'status' }, 'Waiting for the game audio engine…');
   const list = make('div', { id: 'gdwb-song-list' });
-  panel.append(heading, explanation, targetSelect, fileInput, status, list);
+  const editorNote = make('p', { className: 'gdwb-note' },
+    'Editor: choose Custom song ID here, import the audio, then enter that same ID in the level editor song settings and press Use. The level saves its song ID; Jukebox supplies the matching local audio.');
+  panel.append(heading, explanation, targetSelect, customIDInput, editorNote, fileInput, status, list);
   const toggle = make('button', { id: 'gdwb-jukebox-toggle', type: 'button' }, '♫ Jukebox');
   toggle.addEventListener('click', () => panel.classList.toggle('open'));
   root.append(panel, toggle);
@@ -115,6 +130,13 @@ async function start() {
     status.style.color = error ? '#ff9999' : '#9ed8a8';
   }
   function selectedTarget() {
+    if (customMode) {
+      const id = Number(customSongID);
+      if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
+        return { id: null, gdID: null, label: 'Custom song', files: [] };
+      }
+      return { id: null, gdID: id, label: 'Custom song ID ' + id, files: [id + '.mp3'] };
+    }
     return TARGETS.find(target => target.id === selectedSongID) || TARGETS[18];
   }
   function gameContext() {
@@ -137,9 +159,10 @@ async function start() {
     let applied = 0;
     for (const id of Object.keys(sounds)) {
       const sound = sounds[id];
-      const target = targetForSound(sound);
-      const buffer = target && replacementBuffers.get(target.id);
-      if (!sound || !buffer) continue;
+      if (!sound) continue;
+      const storageID = storageIDForSound(sound);
+      const buffer = storageID === null ? null : replacementBuffers.get(storageID);
+      if (!buffer) continue;
       if (!originals.has(id)) originals.set(id, { buf: sound.buf, len: sound.len, applied: null });
       const original = originals.get(id);
       sound.buf = buffer;
@@ -159,17 +182,21 @@ async function start() {
       return 0;
     }
     let loaded = 0;
-    for (const target of TARGETS) {
-      const active = manager.getActiveSong(target.gdID);
+    const storageIDs = [...new Set(manager.list({ sort: 'recent' })
+      .map(song => song.gdID).filter(id => Number.isInteger(id)))];
+    for (const storageID of storageIDs) {
+      const active = manager.getActiveSong(storageID);
       if (!active) continue;
+      const target = TARGETS.find(item => item.gdID === storageID);
+      const label = target ? target.label : 'Custom song ID ' + storageID;
       try {
         const blob = await manager.getAudio(active.uniqueID);
         const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
         if (generation !== loadGeneration) return 0;
-        replacementBuffers.set(target.id, decoded);
+        replacementBuffers.set(storageID, decoded);
         loaded++;
       } catch (error) {
-        if (generation === loadGeneration) setStatus(target.label + ': ' + (error.message || String(error)), true);
+        if (generation === loadGeneration) setStatus(label + ': ' + (error.message || String(error)), true);
       }
     }
     if (generation !== loadGeneration) return 0;
@@ -184,7 +211,12 @@ async function start() {
   async function refresh() {
     list.replaceChildren();
     const songs = manager.list({ sort: 'recent' });
-    const matching = songs.filter(song => song.gdID === selectedTarget().gdID);
+    const target = selectedTarget();
+    if (target.gdID === null) {
+      list.append(make('p', {}, 'Enter a valid custom song ID to view or import its replacement.'));
+      return;
+    }
+    const matching = songs.filter(song => song.gdID === target.gdID);
     if (!matching.length) {
       list.append(make('p', {}, 'No imported replacements for ' + selectedTarget().label + ' yet.'));
       return;
@@ -245,12 +277,28 @@ async function start() {
   }
 
   targetSelect.addEventListener('change', async () => {
-    selectedSongID = Number(targetSelect.value);
+    customMode = targetSelect.value === 'custom';
+    customIDInput.hidden = !customMode;
+    if (!customMode) selectedSongID = Number(targetSelect.value);
     await refresh();
-    const active = manager.getActiveSong(selectedTarget().gdID);
-    setStatus(active
-      ? selectedTarget().label + ' replacement: ' + active.name + '. Restart the level if it is already running.'
-      : selectedTarget().label + ' is using its original music.');
+    const target = selectedTarget();
+    const active = target.gdID === null ? null : manager.getActiveSong(target.gdID);
+    setStatus(target.gdID === null
+      ? 'Enter the custom song ID used by your editor level.'
+      : active
+        ? target.label + ' replacement: ' + active.name + '. Restart the level if it is already running.'
+        : target.label + ' is using its original music.');
+  });
+  customIDInput.addEventListener('input', async () => {
+    customSongID = customIDInput.value.trim();
+    await refresh();
+    const target = selectedTarget();
+    if (target.gdID !== null) {
+      const active = manager.getActiveSong(target.gdID);
+      setStatus(active
+        ? target.label + ' replacement: ' + active.name + '.'
+        : target.label + ' has no replacement yet. Import an audio file below.');
+    }
   });
 
   fileInput.addEventListener('change', async () => {
@@ -258,6 +306,12 @@ async function start() {
     if (!file) return;
     fileInput.disabled = true;
     const target = selectedTarget();
+    if (target.gdID === null) {
+      setStatus('Choose a valid custom song ID before importing.', true);
+      fileInput.value = '';
+      fileInput.disabled = false;
+      return;
+    }
     setStatus('Importing ' + file.name + ' for ' + target.label + '…');
     try {
       const song = await manager.importSong({ file, gdID: target.gdID, activate: true });
@@ -284,7 +338,7 @@ async function start() {
 
   const monitor = window.setInterval(() => {
     if (replacementBuffers.size) applyToLoadedSounds();
-    else if (TARGETS.some(target => manager.getActiveSong(target.gdID)) && gameContext()) loadActiveReplacements();
+    else if (manager.list({ sort: 'recent' }).some(song => Number.isInteger(song.gdID) && manager.getActiveSong(song.gdID)) && gameContext()) loadActiveReplacements();
   }, 1000);
 
   const api = {
@@ -296,6 +350,7 @@ async function start() {
     previewPlayer,
     listSongs: () => manager.list({ sort: 'recent' }),
     getActiveSong: (songID = selectedSongID) => manager.getActiveSong(-Number(songID) - 1),
+    getActiveCustomSong: id => manager.getActiveSong(Number(id)),
     activate: async (id, songID = selectedSongID) => {
       const target = TARGETS.find(item => item.id === Number(songID));
       if (!target) throw new Error('Unknown official level song ID');
@@ -306,6 +361,18 @@ async function start() {
       const target = TARGETS.find(item => item.id === Number(songID));
       if (!target) throw new Error('Unknown official level song ID');
       await manager.setActive(target.gdID, null);
+      return loadActiveReplacements();
+    },
+    activateCustomSong: async (songID, uniqueID) => {
+      const id = Number(songID);
+      if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) throw new Error('Invalid custom song ID');
+      await manager.setActive(id, uniqueID);
+      return loadActiveReplacements();
+    },
+    clearCustomSong: async songID => {
+      const id = Number(songID);
+      if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) throw new Error('Invalid custom song ID');
+      await manager.setActive(id, null);
       return loadActiveReplacements();
     },
     open: () => panel.classList.add('open'),
