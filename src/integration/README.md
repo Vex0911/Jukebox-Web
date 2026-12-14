@@ -97,3 +97,17 @@ Still unknown:
 - reliable pause/resume, death/restart, and practice-checkpoint hooks;
 - whether sharing the game AudioContext is safe for the replacement player's output
   graph and lifecycle.
+
+
+## GD-WEB local-library bridge (first implementation)
+
+The first GD-WEB integration entry point is `src/integration/gd-web.js`. GD-WEB loads it as an ES module from jsDelivr. Because the module executes in the GD-WEB page, its IndexedDB database (`gd-web-jukebox-v1`) belongs to the GD-WEB origin and remains local to that browser/site.
+
+This first milestone provides:
+
+- Local audio-file import and browser-decodability validation.
+- A personal library list with preview, pause/resume, and delete.
+- A small `window.GDWebJukebox` API (`listSongs`, `getSong`, `getAudio`, `importSong`, `deleteSong`).
+- No replacement of built-in Geometry Dash songs.
+
+The standalone Jukebox-Web site and GD-WEB have separate browser origins and therefore separate libraries. This bridge intentionally stores songs in GD-WEB's own IndexedDB. Level-editor selection, level metadata persistence, and gameplay music switching are later milestones; this bridge does not claim those features are implemented yet. YouTube URL support is also not part of this first milestone.
