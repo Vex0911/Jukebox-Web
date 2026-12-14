@@ -3,8 +3,8 @@
 A browser-based song manager for Geometry Dash, adapted from the
 [Jukebox](https://github.com/Fleeym/jukebox) Geode mod by Fleeym.
 
-Import your own audio files, assign them to Geometry Dash song IDs, keep several
-replacements per ID, pick the active one, and set a start offset. Everything is
+Import your own audio files into a standalone personal song library, or optionally
+assign them as replacements for Geometry Dash song IDs. Audio and metadata are
 stored in your browser (IndexedDB); nothing is uploaded anywhere.
 
 The long-term goal is to plug this into [GD-WEB](https://github.com/Vex0911/GD-WEB)
@@ -17,6 +17,7 @@ manager.
 | Feature | State |
 | --- | --- |
 | Import local audio files (drag & drop or picker, multiple at once) | done |
+| Standalone personal song library with stable unique IDs | first pass done |
 | Reject files the browser cannot decode | done |
 | Name / artist from ID3 tags, falling back to the file name | done |
 | Persist audio + metadata + settings in IndexedDB | done |
@@ -26,7 +27,8 @@ manager.
 | Edit name / artist / level / song ID / offset | done |
 | Preview playback: play, pause, resume, restart, seek, volume | done |
 | Start offsets applied to playback | done |
-| GD-WEB integration | not started |
+| GD-WEB level-song selector and per-level persistence | next |
+| YouTube player source (official embed only; no audio extraction) | planned |
 
 ## Run it
 
@@ -61,12 +63,14 @@ unit tests, and later from the GD-WEB bridge.
 
 ### Data model
 
-Same shape as Jukebox: each GD song ID has an implicit *default* (the original game
-audio) plus any number of replacements, with at most one active.
+Replacement records retain Jukebox's model: each GD song ID has an implicit *default*
+(original game audio) plus any number of replacements, with at most one active.
+Standalone library records use `gdID: null`; they are not globally activated and are
+intended to be assigned to individual levels by the upcoming GD-WEB bridge.
 
 ```js
 // song record (IndexedDB store "songs")
-{ uniqueID, gdID, name, artist, level, startOffset,   // Jukebox's SongMetadata
+{ uniqueID, gdID: number|null, name, artist, level, startOffset, // null = standalone library
   filename, mimeType, size, durationMs, addedAt }     // web additions
 // "audio" store: uniqueID -> Blob        "slots" store: { gdID, active: uniqueID }
 ```
