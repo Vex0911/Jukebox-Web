@@ -3,6 +3,7 @@
  * Contains no song logic of its own - that lives in src/core.
  */
 import { Player } from '../audio/player.js';
+import { mountAccountPanel } from '../auth/account.js';
 import { probeAudio } from '../audio/probe.js';
 import { adjustSongID, normalizeSongID } from '../core/ids.js';
 import { SongManager } from '../core/songManager.js';
@@ -17,6 +18,7 @@ import { renderLibrary } from './songList.js';
 const $ = (id) => document.getElementById(id);
 
 export async function startApp() {
+  mountAccountPanel($('account-panel')).catch((error) => console.error('Account panel failed:', error));
   // ---- storage: IndexedDB, or a loudly-flagged in-memory fallback ----------
   let store;
   try {
