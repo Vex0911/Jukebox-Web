@@ -246,7 +246,7 @@ export function mountSharedSongs(root, supabase, manager) {
       return message(root, 'Choose a non-empty audio file no larger than 25 MB.', 'error');
     }
     const extension = file.name.split('.').pop()?.toLowerCase() || '';
-    const contentType = file.type || MIME_BY_EXTENSION[extension] || '';
+    const contentType = file.type === 'audio/x-wav' ? 'audio/wav' : file.type || MIME_BY_EXTENSION[extension] || '';
     if (!ACCEPTED.has(contentType)) {
       return message(root, 'This audio format is not supported. Try MP3, OGG, WAV, FLAC, M4A, AAC, WebM or Opus.', 'error');
     }
