@@ -25,7 +25,7 @@ export function renderLibrary(root, { groups, totalSongs, nowPlayingId, playing,
     root.replaceChildren(
       h('div', { class: 'empty' },
         h('p', { class: 'empty-title' }, 'Your library is empty'),
-        h('p', {}, 'Choose audio files on the left, enter the Geometry Dash song ID they should replace, and press Import.'),
+        h('p', {}, 'Choose audio files on the left and import them to your personal library, or select replacement mode to target a Geometry Dash song ID.'),
       ),
     );
     return;
