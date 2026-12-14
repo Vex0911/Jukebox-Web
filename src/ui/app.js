@@ -121,6 +121,17 @@ export async function startApp() {
   // ---- import form ----------------------------------------------------------
   const fileInput = $('import-files');
   const dropzone = $('dropzone');
+  const importMode = $('import-mode');
+  const gdTargetFields = $('gd-target-fields');
+  const activateField = $('activate-field');
+
+  function syncImportMode() {
+    const libraryOnly = importMode.value === 'library';
+    gdTargetFields.hidden = libraryOnly;
+    activateField.hidden = libraryOnly;
+  }
+  importMode.addEventListener('change', syncImportMode);
+  syncImportMode();
 
   function stage(files) {
     staged = staged.concat(files);
@@ -152,16 +163,19 @@ export async function startApp() {
 
   $('import-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    let gdID;
+    const libraryOnly = importMode.value === 'library';
+    let gdID = null;
     try {
-      const typed = normalizeSongID($('import-id').value);
-      if (typed < 0) throw new Error('Song ID cannot be negative');
-      gdID = adjustSongID(typed, $('import-builtin').checked);
+      if (!libraryOnly) {
+        const typed = normalizeSongID($('import-id').value);
+        if (typed < 0) throw new Error('Song ID cannot be negative');
+        gdID = adjustSongID(typed, $('import-builtin').checked);
+      }
       if (!staged.length) throw new Error('Choose at least one audio file first');
     } catch (err) { reportError(err); return; }
 
     const startOffset = $('import-offset').value;
-    const activate = $('import-activate').checked;
+    const activate = !libraryOnly && $('import-activate').checked;
     const btn = $('import-btn');
     const files = staged;
     const failures = [];
@@ -184,7 +198,9 @@ export async function startApp() {
     btn.textContent = 'Import';
     staged = [];
     renderStaged();
-    if (done) toast(`Imported ${done} song${done === 1 ? '' : 's'} to ${formatSongID(gdID)}`);
+    if (done) toast(libraryOnly
+      ? `Added ${done} song${done === 1 ? '' : 's'} to your personal library`
+      : `Imported ${done} song${done === 1 ? '' : 's'} to ${formatSongID(gdID)}`);
     for (const msg of failures) toast(msg, 'error');
     if (done) navigator.storage?.persist?.().then(updateStorageInfo, () => {});
   });
