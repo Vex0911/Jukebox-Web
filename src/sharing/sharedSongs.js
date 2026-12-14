@@ -199,11 +199,17 @@ export function mountSharedSongs(root, supabase, manager) {
       const file = new File([blob], row.original_filename || 'shared-audio', {
         type: row.content_type || blob.type || 'application/octet-stream',
       });
+      // Shared rows store built-in track numbers as 0–21. The local
+      // Jukebox library (and GD-WEB bridge) stores built-in tracks as
+      // -(trackNumber + 1), so Stereo Madness (0) becomes -1.
+      const hasBuiltinTarget = row.gd_song_id !== null && row.gd_song_id !== undefined;
+      const gdID = hasBuiltinTarget ? -Number(row.gd_song_id) - 1 : null;
       const imported = await manager.importSong({
-        gdID: row.gd_song_id === null ? null : Number(row.gd_song_id),
+        gdID,
         file,
         name: row.title,
         artist: row.artist,
+        activate: hasBuiltinTarget,
       });
       message(root, `Imported “${imported.name}” into your local library.`, 'success');
     } catch (error) {
