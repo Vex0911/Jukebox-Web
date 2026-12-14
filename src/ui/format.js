@@ -18,6 +18,7 @@ export function formatDuration(ms) {
 }
 
 export function formatSongID(gdID) {
+  if (gdID === null || gdID === undefined) return 'Personal song library';
   return isBuiltinID(gdID) ? `Built-in track ${builtinTrackNumber(gdID)}` : `Song ID ${gdID}`;
 }
 
