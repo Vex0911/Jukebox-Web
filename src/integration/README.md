@@ -99,15 +99,34 @@ Still unknown:
   graph and lifecycle.
 
 
-## GD-WEB local-library bridge (first implementation)
+## GD-WEB local-library bridge
 
-The first GD-WEB integration entry point is `src/integration/gd-web.js`. GD-WEB loads it as an ES module from jsDelivr. Because the module executes in the GD-WEB page, its IndexedDB database (`gd-web-jukebox-v1`) belongs to the GD-WEB origin and remains local to that browser/site.
+The bridge entry point is `src/integration/gd-web.js`. GD-WEB loads it as an ES
+module from jsDelivr. It uses the existing `IdbStore` database name
+(`jukebox-web`) and the existing `SongManager`, `probeAudio`, and `Player`
+implementations. Since the module executes on the GD-WEB page, this database
+belongs to the GD-WEB origin and is separate from the standalone Jukebox-Web
+site's library.
 
-This first milestone provides:
+Implemented in this bridge:
 
-- Local audio-file import and browser-decodability validation.
-- A personal library list with preview, pause/resume, and delete.
-- A small `window.GDWebJukebox` API (`listSongs`, `getSong`, `getAudio`, `importSong`, `deleteSong`).
-- No replacement of built-in Geometry Dash songs.
+- Import audio files as personal-library records (`gdID: null`).
+- Validate imports with the existing audio decoder.
+- Persist metadata and audio in IndexedDB.
+- List, preview, pause/resume, and delete personal-library songs.
+- Expose `window.GDWebJukebox` for later editor/game integration.
 
-The standalone Jukebox-Web site and GD-WEB have separate browser origins and therefore separate libraries. This bridge intentionally stores songs in GD-WEB's own IndexedDB. Level-editor selection, level metadata persistence, and gameplay music switching are later milestones; this bridge does not claim those features are implemented yet. YouTube URL support is also not part of this first milestone.
+Not implemented yet:
+
+- A song picker inside the Geometry Dash level editor.
+- Saving a selected Jukebox song ID into the level's own saved metadata.
+- Detecting the selected local level reliably when gameplay starts.
+- Replacing the level's music while preserving pause, restart, death, and
+  practice-mode synchronization.
+
+The engine is a compiled WASM build loaded from upstream. The current Vex
+repository does not contain its editor or music-start source code, and the
+runtime probes so far have not established a reliable music-source hook or
+level identity API. The bridge therefore does not monkey-patch all Web Audio
+sources or claim that level music switching works. Built-in level songs remain
+unchanged.
