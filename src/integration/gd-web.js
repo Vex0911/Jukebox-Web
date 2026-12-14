@@ -1,38 +1,53 @@
 /**
- * GD-WEB bridge: local audio library + a first built-in song replacement.
+ * GD-WEB bridge: local audio library + replacements for the 22 main-level songs.
  *
- * The SongManager stores RobTop built-in tracks using negative IDs:
- *   storage ID = -trackNumber - 1
- * Geometrical Dominator is built-in track 18, so its storage ID is -19.
- *
- * This first playback hook updates the matching decoded game sound record.
- * A source node that already has its buffer assigned is not changed; restart
- * the level after activating/replacing a track.
+ * RobTop's built-in song enum uses IDs 0-21 for the main levels. SongManager
+ * stores built-in replacements under -(songID + 1), so song ID 18 is -19.
+ * Only exact, known music filenames are touched; SFX are never targeted.
  */
 import { Player } from '../audio/player.js';
 import { probeAudio } from '../audio/probe.js';
 import { SongManager } from '../core/songManager.js';
 import { IdbStore } from '../storage/idbStore.js';
 
-const TARGET = {
-  gdID: -19,
-  trackNumber: 18,
-  label: 'Geometrical Dominator',
-  filename: 'geometricaldominator.mp3'
-};
+const TARGETS = [
+  { id: 0, label: 'Stereo Madness', files: ['stereomadness.mp3'] },
+  { id: 1, label: 'Back on Track', files: ['backontrack.mp3'] },
+  { id: 2, label: 'Polargeist', files: ['polargeist.mp3'] },
+  { id: 3, label: 'Dry Out', files: ['dryout.mp3'] },
+  { id: 4, label: 'Base after Base', files: ['baseafterbase.mp3'] },
+  { id: 5, label: "Can't Let Go", files: ['cantletgo.mp3'] },
+  { id: 6, label: 'Jumper', files: ['jumper.mp3'] },
+  { id: 7, label: 'Time Machine', files: ['timemachine.mp3'] },
+  { id: 8, label: 'Cycles', files: ['cycles.mp3'] },
+  { id: 9, label: 'xStep', files: ['xstep.mp3'] },
+  { id: 10, label: 'Clutterfunk', files: ['clutterfunk.mp3'] },
+  { id: 11, label: 'Theory of Everything', files: ['theoryofeverything.mp3'] },
+  { id: 12, label: 'Electroman Adventures', files: ['electromanadventures.mp3', 'electroman.mp3'] },
+  { id: 13, label: 'Clubstep', files: ['clubstep.mp3'] },
+  { id: 14, label: 'Electrodynamix', files: ['electrodynamix.mp3'] },
+  { id: 15, label: 'Hexagon Force', files: ['hexagonforce.mp3'] },
+  { id: 16, label: 'Blast Processing', files: ['blastprocessing.mp3'] },
+  { id: 17, label: 'Theory of Everything 2', files: ['theoryofeverything2.mp3'] },
+  { id: 18, label: 'Geometrical Dominator', files: ['geometricaldominator.mp3'] },
+  { id: 19, label: 'Deadlocked', files: ['deadlocked.mp3'] },
+  { id: 20, label: 'Fingerdash', files: ['fingerdash.mp3', 'fingerbang.mp3'] },
+  { id: 21, label: 'Dash', files: ['dash.mp3'] }
+].map(song => ({ ...song, gdID: -song.id - 1 }));
 
 const STYLE = `
 #gdwb-jukebox{position:fixed;left:12px;bottom:12px;z-index:99999;color:#f4f4f4;font:14px/1.4 Arial,sans-serif}
 #gdwb-jukebox *{box-sizing:border-box}
 #gdwb-jukebox-toggle{border:1px solid #777;border-radius:9px;background:#20242b;color:#fff;padding:10px 14px;cursor:pointer;font-weight:700;box-shadow:0 3px 14px #0008}
-#gdwb-jukebox-panel{display:none;width:min(390px,calc(100vw - 24px));max-height:min(70vh,600px);overflow:auto;margin-bottom:8px;padding:14px;border:1px solid #555;border-radius:12px;background:#171a20;box-shadow:0 8px 28px #000b}
+#gdwb-jukebox-panel{display:none;width:min(420px,calc(100vw - 24px));max-height:min(75vh,650px);overflow:auto;margin-bottom:8px;padding:14px;border:1px solid #555;border-radius:12px;background:#171a20;box-shadow:0 8px 28px #000b}
 #gdwb-jukebox-panel.open{display:block}
 #gdwb-jukebox-panel h2{font-size:17px;margin:0 0 10px}
 #gdwb-jukebox-panel p{color:#b9c0cc;margin:6px 0}
-#gdwb-jukebox-panel button,#gdwb-jukebox-panel input{font:inherit}
-#gdwb-jukebox-panel button{cursor:pointer;border:1px solid #596273;border-radius:7px;background:#29313d;color:#fff;padding:6px 9px}
+#gdwb-jukebox-panel button,#gdwb-jukebox-panel input,#gdwb-jukebox-panel select{font:inherit}
+#gdwb-jukebox-panel button,#gdwb-jukebox-panel select{cursor:pointer;border:1px solid #596273;border-radius:7px;background:#29313d;color:#fff;padding:7px 9px}
 #gdwb-jukebox-panel button:disabled{opacity:.45;cursor:default}
-#gdwb-jukebox-panel .gdwb-import{display:block;width:100%;margin:10px 0;padding:10px;border:1px dashed #78869a;border-radius:8px}
+#gdwb-jukebox-panel .gdwb-import{display:block;width:100%;margin:10px 0;padding:10px;border:1px dashed #78869a;border-radius:8px;color:#fff}
+#gdwb-jukebox-panel .gdwb-target{display:block;width:100%;margin:8px 0}
 #gdwb-jukebox-panel .gdwb-song{display:flex;align-items:center;gap:7px;padding:9px 0;border-top:1px solid #343a45}
 #gdwb-jukebox-panel .gdwb-song-main{min-width:0;flex:1}
 #gdwb-jukebox-panel .gdwb-song-name{overflow-wrap:anywhere;font-weight:700}
@@ -50,9 +65,12 @@ function make(tag, attrs = {}, text = '') {
   if (text) el.textContent = text;
   return el;
 }
-
 function basename(path) {
   return String(path || '').replace(/\\/g, '/').split('/').pop().toLowerCase();
+}
+function targetForSound(sound) {
+  const file = basename(sound?.name);
+  return TARGETS.find(target => target.files.includes(file)) || null;
 }
 
 async function start() {
@@ -63,9 +81,9 @@ async function start() {
   await manager.init();
   const previewPlayer = new Player();
   let previewing = null;
-  let replacementBuffer = null;
-  let replacementID = null;
+  let selectedSongID = 18;
   let loadGeneration = 0;
+  const replacementBuffers = new Map();
   const originals = new Map();
 
   const style = make('style');
@@ -76,11 +94,17 @@ async function start() {
   const panel = make('section', { id: 'gdwb-jukebox-panel', 'aria-label': 'Jukebox Web library' });
   const heading = make('h2', {}, 'Jukebox Web');
   const explanation = make('p', { className: 'gdwb-note' },
-    'Global test replacement: Geometrical Dominator (#18). Import a file, then activate it. Restart the level to hear the change.');
+    'Replace the music for any of the 22 main Geometry Dash levels. Import an audio file for the selected level, then restart that level.');
+  const targetSelect = make('select', { className: 'gdwb-target', 'aria-label': 'Official level song' });
+  for (const target of TARGETS) {
+    const option = make('option', { value: String(target.id) }, target.label);
+    if (target.id === selectedSongID) option.selected = true;
+    targetSelect.append(option);
+  }
   const fileInput = make('input', { className: 'gdwb-import', type: 'file', accept: 'audio/*,.mp3,.ogg,.wav,.flac,.m4a,.aac,.opus' });
   const status = make('p', { className: 'gdwb-status', role: 'status' }, 'Waiting for the game audio engine…');
   const list = make('div', { id: 'gdwb-song-list' });
-  panel.append(heading, explanation, fileInput, status, list);
+  panel.append(heading, explanation, targetSelect, fileInput, status, list);
   const toggle = make('button', { id: 'gdwb-jukebox-toggle', type: 'button' }, '♫ Jukebox');
   toggle.addEventListener('click', () => panel.classList.toggle('open'));
   root.append(panel, toggle);
@@ -90,12 +114,13 @@ async function start() {
     status.textContent = message;
     status.style.color = error ? '#ff9999' : '#9ed8a8';
   }
-
+  function selectedTarget() {
+    return TARGETS.find(target => target.id === selectedSongID) || TARGETS[18];
+  }
   function gameContext() {
     return window.Module && (window.Module.gdAudioContext ||
       (window.Module.__gdAudio && window.Module.__gdAudio.ctx));
   }
-
   function restoreOriginals() {
     for (const [id, entry] of originals) {
       const sound = window.Module?.__gdAudio?.sounds?.[id];
@@ -106,67 +131,68 @@ async function start() {
     }
     originals.clear();
   }
-
   function applyToLoadedSounds() {
     const sounds = window.Module?.__gdAudio?.sounds;
-    if (!sounds || !replacementBuffer) return 0;
+    if (!sounds) return 0;
     let applied = 0;
     for (const id of Object.keys(sounds)) {
       const sound = sounds[id];
-      if (!sound || basename(sound.name) !== TARGET.filename) continue;
+      const target = targetForSound(sound);
+      const buffer = target && replacementBuffers.get(target.id);
+      if (!sound || !buffer) continue;
       if (!originals.has(id)) originals.set(id, { buf: sound.buf, len: sound.len, applied: null });
       const original = originals.get(id);
-      sound.buf = replacementBuffer;
-      sound.len = Math.round(replacementBuffer.duration * 1000);
-      original.applied = replacementBuffer;
+      sound.buf = buffer;
+      sound.len = Math.round(buffer.duration * 1000);
+      original.applied = buffer;
       applied++;
     }
     return applied;
   }
-
-  async function loadActiveReplacement() {
+  async function loadActiveReplacements() {
     const generation = ++loadGeneration;
-    const active = manager.getActiveSong(TARGET.gdID);
     restoreOriginals();
-    replacementBuffer = null;
-    replacementID = active?.uniqueID ?? null;
-    if (!active) {
-      setStatus('No replacement active. The original Geometrical Dominator music is selected.');
-      return 0;
-    }
+    replacementBuffers.clear();
     const ctx = gameContext();
     if (!ctx) {
-      setStatus('Replacement is saved, but the game audio context is not ready yet.');
+      setStatus('Your replacements are saved. Waiting for the game audio context…');
       return 0;
     }
-    try {
-      const blob = await manager.getAudio(active.uniqueID);
-      const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
-      if (generation !== loadGeneration) return 0;
-      replacementBuffer = decoded;
-      const count = applyToLoadedSounds();
-      setStatus(count
-        ? 'Active: ' + active.name + '. Applied to ' + count + ' loaded game sound record(s). Restart the level.'
-        : 'Active: ' + active.name + '. Waiting for the Geometrical Dominator sound to load; enter/restart the level.');
-      return count;
-    } catch (error) {
-      if (generation === loadGeneration) setStatus(error.message || String(error), true);
-      return 0;
+    let loaded = 0;
+    for (const target of TARGETS) {
+      const active = manager.getActiveSong(target.gdID);
+      if (!active) continue;
+      try {
+        const blob = await manager.getAudio(active.uniqueID);
+        const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+        if (generation !== loadGeneration) return 0;
+        replacementBuffers.set(target.id, decoded);
+        loaded++;
+      } catch (error) {
+        if (generation === loadGeneration) setStatus(target.label + ': ' + (error.message || String(error)), true);
+      }
     }
+    if (generation !== loadGeneration) return 0;
+    const count = applyToLoadedSounds();
+    const active = manager.getActiveSong(selectedTarget().gdID);
+    setStatus(active
+      ? selectedTarget().label + ' → ' + active.name + '. ' + loaded + ' active replacement(s) loaded; ' + count + ' matching game sound record(s) updated. Restart the level.'
+      : selectedTarget().label + ' is using its original music. Choose an imported song below or import a file.');
+    return count;
   }
 
   async function refresh() {
     list.replaceChildren();
     const songs = manager.list({ sort: 'recent' });
-    if (!songs.length) {
-      list.append(make('p', {}, 'No songs imported yet.'));
+    const matching = songs.filter(song => song.gdID === selectedTarget().gdID);
+    if (!matching.length) {
+      list.append(make('p', {}, 'No imported replacements for ' + selectedTarget().label + ' yet.'));
       return;
     }
-    for (const song of songs) {
+    for (const song of matching) {
       const row = make('div', { className: 'gdwb-song' });
       const main = make('div', { className: 'gdwb-song-main' });
-      const isTargetSong = song.gdID === TARGET.gdID;
-      const active = isTargetSong && manager.getActiveSong(TARGET.gdID)?.uniqueID === song.uniqueID;
+      const active = manager.getActiveSong(selectedTarget().gdID)?.uniqueID === song.uniqueID;
       main.append(
         make('div', { className: 'gdwb-song-name' }, song.name + (active ? ' ✓ Active' : '')),
         make('div', { className: 'gdwb-song-meta' }, song.artist + ' · ' + song.filename)
@@ -195,9 +221,8 @@ async function start() {
       activate.disabled = active;
       activate.addEventListener('click', async () => {
         try {
-          if (!isTargetSong) await manager.updateSong(song.uniqueID, { gdID: TARGET.gdID });
-          await manager.setActive(TARGET.gdID, song.uniqueID);
-          await loadActiveReplacement();
+          await manager.setActive(selectedTarget().gdID, song.uniqueID);
+          await loadActiveReplacements();
           await refresh();
         } catch (error) { setStatus(error.message || String(error), true); }
       });
@@ -210,7 +235,7 @@ async function start() {
             previewing = null;
           }
           await manager.deleteSong(song.uniqueID);
-          await loadActiveReplacement();
+          await loadActiveReplacements();
           await refresh();
         } catch (error) { setStatus(error.message || String(error), true); }
       });
@@ -219,16 +244,26 @@ async function start() {
     }
   }
 
+  targetSelect.addEventListener('change', async () => {
+    selectedSongID = Number(targetSelect.value);
+    await refresh();
+    const active = manager.getActiveSong(selectedTarget().gdID);
+    setStatus(active
+      ? selectedTarget().label + ' replacement: ' + active.name + '. Restart the level if it is already running.'
+      : selectedTarget().label + ' is using its original music.');
+  });
+
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files?.[0];
     if (!file) return;
     fileInput.disabled = true;
-    setStatus('Importing and decoding ' + file.name + '…');
+    const target = selectedTarget();
+    setStatus('Importing ' + file.name + ' for ' + target.label + '…');
     try {
-      const song = await manager.importSong({ file, gdID: TARGET.gdID, activate: true });
+      const song = await manager.importSong({ file, gdID: target.gdID, activate: true });
       fileInput.value = '';
-      await loadActiveReplacement();
-      setStatus('Imported and activated ' + song.name + '. Restart Geometrical Dominator to hear it.');
+      await loadActiveReplacements();
+      setStatus('Imported and activated ' + song.name + ' for ' + target.label + '. Restart the level to hear it.');
       await refresh();
       if (navigator.storage?.persist) {
         try { await navigator.storage.persist(); } catch {}
@@ -241,36 +276,46 @@ async function start() {
   });
 
   manager.addEventListener('change', async event => {
-    if (event.detail?.type === 'activeChanged' || event.detail?.type === 'deleted') {
-      await loadActiveReplacement();
+    if (event.detail?.type === 'activeChanged' || event.detail?.type === 'deleted' || event.detail?.type === 'updated') {
+      await loadActiveReplacements();
     }
     await refresh();
   });
 
-  // Sound records can be populated after this module starts. Re-apply only to
-  // the exact target filename; never touch SFX or other built-in tracks.
   const monitor = window.setInterval(() => {
-    if (replacementBuffer) applyToLoadedSounds();
-    else if (manager.getActiveSong(TARGET.gdID) && gameContext()) loadActiveReplacement();
+    if (replacementBuffers.size) applyToLoadedSounds();
+    else if (TARGETS.some(target => manager.getActiveSong(target.gdID)) && gameContext()) loadActiveReplacements();
   }, 1000);
 
   const api = {
-    targetSongId: TARGET.trackNumber,
-    targetStorageId: TARGET.gdID,
-    targetSoundName: TARGET.filename,
+    targets: TARGETS.map(({ id, gdID, label, files }) => ({ songID: id, gdID, label, files: [...files] })),
+    targetSongId: selectedSongID,
+    get targetStorageId() { return selectedTarget().gdID; },
+    get targetSoundName() { return selectedTarget().files[0]; },
     manager,
     previewPlayer,
     listSongs: () => manager.list({ sort: 'recent' }),
-    getActiveSong: () => manager.getActiveSong(TARGET.gdID),
-    activate: async id => { await manager.setActive(TARGET.gdID, id); return loadActiveReplacement(); },
-    clearReplacement: async () => { await manager.setActive(TARGET.gdID, null); return loadActiveReplacement(); },
+    getActiveSong: (songID = selectedSongID) => manager.getActiveSong(-Number(songID) - 1),
+    activate: async (id, songID = selectedSongID) => {
+      const target = TARGETS.find(item => item.id === Number(songID));
+      if (!target) throw new Error('Unknown official level song ID');
+      await manager.setActive(target.gdID, id);
+      return loadActiveReplacements();
+    },
+    clearReplacement: async (songID = selectedSongID) => {
+      const target = TARGETS.find(item => item.id === Number(songID));
+      if (!target) throw new Error('Unknown official level song ID');
+      await manager.setActive(target.gdID, null);
+      return loadActiveReplacements();
+    },
     open: () => panel.classList.add('open'),
     close: () => panel.classList.remove('open'),
     applyToLoadedSounds,
     destroy: () => { window.clearInterval(monitor); restoreOriginals(); }
   };
+  Object.defineProperty(api, 'targetSongId', { get: () => selectedSongID });
   window.GDWebJukebox = api;
-  await loadActiveReplacement();
+  await loadActiveReplacements();
   await refresh();
   return api;
 }
@@ -283,6 +328,5 @@ function boot() {
     document.body.append(notice);
   });
 }
-
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
 else boot();
