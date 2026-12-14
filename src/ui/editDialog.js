@@ -12,7 +12,8 @@ import { h } from './dom.js';
  * @param {(patch: object) => Promise<void>} save  throw to show an inline error
  */
 export function openEditDialog(dialog, song, save) {
-  const builtin = isBuiltinID(song.gdID);
+  const libraryOnly = song.gdID === null;
+  const builtin = !libraryOnly && isBuiltinID(song.gdID);
   const field = (label, input, hint) =>
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, label), input,
       hint ? h('span', { class: 'field-hint' }, hint) : null);
@@ -34,8 +35,10 @@ export function openEditDialog(dialog, song, save) {
     field('Name', name),
     field('Artist', artist),
     field('Level (optional)', level),
-    field('Geometry Dash song ID', idInput, 'Changing this moves the song to another song ID.'),
-    h('label', { class: 'check' }, builtinBox, h('span', {}, 'Built-in Geometry Dash track')),
+    ...(libraryOnly ? [] : [
+      field('Geometry Dash song ID', idInput, 'Changing this moves the song to another song ID.'),
+      h('label', { class: 'check' }, builtinBox, h('span', {}, 'Built-in Geometry Dash track')),
+    ]),
     field('Start offset (ms)', offset, 'Added to the playback position, like Jukebox. Negative values delay the start.'),
     error,
     h('div', { class: 'dialog-actions' },
@@ -50,15 +53,18 @@ export function openEditDialog(dialog, song, save) {
     error.textContent = '';
     saveBtn.disabled = true;
     try {
-      const typedID = normalizeSongID(idInput.value);
-      if (typedID < 0) throw new Error('Song ID cannot be negative');
-      await save({
+      const patch = {
         name: name.value,
         artist: artist.value,
         level: level.value,
-        gdID: adjustSongID(typedID, builtinBox.checked),
         startOffset: offset.value,
-      });
+      };
+      if (!libraryOnly) {
+        const typedID = normalizeSongID(idInput.value);
+        if (typedID < 0) throw new Error('Song ID cannot be negative');
+        patch.gdID = adjustSongID(typedID, builtinBox.checked);
+      }
+      await save(patch);
       dialog.close();
     } catch (err) {
       error.textContent = err.message;

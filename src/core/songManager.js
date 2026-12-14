@@ -162,7 +162,7 @@ export class SongManager extends EventTarget {
   stats() {
     let bytes = 0;
     const ids = new Set();
-    for (const s of this.#songs.values()) { bytes += s.size; ids.add(s.gdID); }
+    for (const s of this.#songs.values()) { bytes += s.size; if (s.gdID !== null) ids.add(s.gdID); }
     return { songs: this.#songs.size, ids: ids.size, bytes };
   }
 
@@ -199,8 +199,11 @@ export class SongManager extends EventTarget {
    * @param {boolean} [input.activate]  make it the active replacement
    * @returns {Promise<SongView>}
    */
-  async importSong({ gdID, file, name, artist, level, startOffset = 0, activate = false }) {
-    gdID = normalizeSongID(gdID);
+  async importSong({ gdID = null, file, name, artist, level, startOffset = 0, activate = false }) {
+    // null means a standalone library song, not a replacement for a GD song ID.
+    const libraryOnly = gdID === null;
+    if (!libraryOnly) gdID = normalizeSongID(gdID);
+    if (libraryOnly && activate) throw new JukeboxError('invalid-mode', 'Library songs cannot be globally activated');
     startOffset = normalizeOffset(startOffset);
     if (!(file instanceof Blob)) throw new JukeboxError('invalid-file', 'No audio file given');
     const filename = file.name || 'audio';
