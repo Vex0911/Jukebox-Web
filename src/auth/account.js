@@ -87,7 +87,7 @@ export async function mountAccountPanel(root) {
     $('account-member').hidden = !signedIn;
     $('account-state').textContent = signedIn ? 'Signed in' : 'Not signed in';
     $('account-email-label').textContent = user?.email ?? '';
-    if (signedIn) message('Your account is connected. Shared song uploads will be available here once that feature is added.', 'success');
+    if (signedIn) message('Your account is connected. You can now share songs with the community.', 'success');
   }
 
   $('account-show-signup').addEventListener('click', () => setMode('signup'));
