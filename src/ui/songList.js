@@ -38,6 +38,7 @@ export function renderLibrary(root, { groups, totalSongs, nowPlayingId, playing,
 }
 
 function renderGroup(group, nowPlayingId, playing, handlers) {
+  if (group.gdID === null) return renderPersonalLibrary(group, nowPlayingId, playing, handlers);
   const usingOriginal = group.activeID === null;
   const headingId = `group-${group.gdID}`;
   return h('section', { class: 'group', 'aria-labelledby': headingId, dataset: { gdid: group.gdID } },
@@ -104,7 +105,7 @@ function renderSong(song, nowPlayingId, playing, handlers) {
       }),
     ),
     h('div', { class: 'song-actions' },
-      h('button', {
+      song.gdID === null ? null : h('button', {
         class: `btn ${song.active ? 'btn-ghost' : 'btn-primary'}`, type: 'button',
         disabled: song.active || song.audioMissing,
         'aria-label': `Use ${song.name} for ${formatSongID(song.gdID)}`,
@@ -118,6 +119,24 @@ function renderSong(song, nowPlayingId, playing, handlers) {
         class: 'btn btn-danger', type: 'button', 'aria-label': `Delete ${song.name}`,
         onclick: () => handlers.onDelete(song),
       }, 'Delete'),
+    ),
+  );
+}
+
+
+function renderPersonalLibrary(group, nowPlayingId, playing, handlers) {
+  return h('section', { class: 'group', 'aria-label': 'Personal song library' },
+    h('header', { class: 'group-head' },
+      h('div', {},
+        h('h3', { class: 'group-title' }, 'Personal song library'),
+        h('p', { class: 'group-sub' }, 'Standalone custom songs · select one per level in the future GD-WEB editor integration'),
+      ),
+    ),
+    h('ul', { class: 'songs' },
+      ...group.songs.map((song) => renderSong(song, nowPlayingId, playing, {
+        ...handlers,
+        onUse: () => {},
+      }))
     ),
   );
 }
