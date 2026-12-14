@@ -86,8 +86,6 @@ async function start() {
   const previewPlayer = new Player();
   let previewing = null;
   let selectedSongID = 18;
-  let customSongID = '';
-  let customMode = false;
   let loadGeneration = 0;
   const replacementBuffers = new Map();
   const originals = new Map();
@@ -100,26 +98,19 @@ async function start() {
   const panel = make('section', { id: 'gdwb-jukebox-panel', 'aria-label': 'Jukebox Web library' });
   const heading = make('h2', {}, 'Jukebox Web');
   const explanation = make('p', { className: 'gdwb-note' },
-    'Use replacements for the 22 built-in songs, or bind a local song to a custom song ID used by a level in the editor.');
+    'Choose the built-in song your level uses, then import a replacement. Levels using that same main-level song will play your replacement.');
   const targetSelect = make('select', { className: 'gdwb-target', 'aria-label': 'Song target' });
   for (const target of TARGETS) {
     const option = make('option', { value: String(target.id) }, target.label);
     if (target.id === selectedSongID) option.selected = true;
     targetSelect.append(option);
   }
-  targetSelect.append(make('option', { value: 'custom' }, 'Custom song ID (Editor)'));
-  const customIDInput = make('input', {
-    className: 'gdwb-custom-id', type: 'number', min: '1', max: '2147483647', step: '1',
-    placeholder: 'Enter the custom song ID used in Level Settings',
-    'aria-label': 'Custom song ID'
-  });
-  customIDInput.hidden = true;
   const fileInput = make('input', { className: 'gdwb-import', type: 'file', accept: 'audio/*,.mp3,.ogg,.wav,.flac,.m4a,.aac,.opus' });
   const status = make('p', { className: 'gdwb-status', role: 'status' }, 'Waiting for the game audio engine…');
   const list = make('div', { id: 'gdwb-song-list' });
   const editorNote = make('p', { className: 'gdwb-note' },
-    'Editor: choose Custom song ID here, import the audio, then enter that same ID in the level editor song settings and press Use. The level saves its song ID; Jukebox supplies the matching local audio.');
-  panel.append(heading, explanation, targetSelect, customIDInput, editorNote, fileInput, status, list);
+    'In the level editor, select the corresponding built-in main-level song (for example, Hexagon Force). No online level ID or custom song ID is needed.');
+  panel.append(heading, explanation, targetSelect, editorNote, fileInput, status, list);
   const toggle = make('button', { id: 'gdwb-jukebox-toggle', type: 'button' }, '♫ Jukebox');
   toggle.addEventListener('click', () => panel.classList.toggle('open'));
   root.append(panel, toggle);
@@ -130,13 +121,6 @@ async function start() {
     status.style.color = error ? '#ff9999' : '#9ed8a8';
   }
   function selectedTarget() {
-    if (customMode) {
-      const id = Number(customSongID);
-      if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) {
-        return { id: null, gdID: null, label: 'Custom song', files: [] };
-      }
-      return { id: null, gdID: id, label: 'Custom song ID ' + id, files: [id + '.mp3'] };
-    }
     return TARGETS.find(target => target.id === selectedSongID) || TARGETS[18];
   }
   function gameContext() {
@@ -212,10 +196,6 @@ async function start() {
     list.replaceChildren();
     const songs = manager.list({ sort: 'recent' });
     const target = selectedTarget();
-    if (target.gdID === null) {
-      list.append(make('p', {}, 'Enter a valid custom song ID to view or import its replacement.'));
-      return;
-    }
     const matching = songs.filter(song => song.gdID === target.gdID);
     if (!matching.length) {
       list.append(make('p', {}, 'No imported replacements for ' + selectedTarget().label + ' yet.'));
@@ -277,28 +257,13 @@ async function start() {
   }
 
   targetSelect.addEventListener('change', async () => {
-    customMode = targetSelect.value === 'custom';
-    customIDInput.hidden = !customMode;
-    if (!customMode) selectedSongID = Number(targetSelect.value);
+    selectedSongID = Number(targetSelect.value);
     await refresh();
     const target = selectedTarget();
-    const active = target.gdID === null ? null : manager.getActiveSong(target.gdID);
-    setStatus(target.gdID === null
-      ? 'Enter the custom song ID used by your editor level.'
-      : active
-        ? target.label + ' replacement: ' + active.name + '. Restart the level if it is already running.'
-        : target.label + ' is using its original music.');
-  });
-  customIDInput.addEventListener('input', async () => {
-    customSongID = customIDInput.value.trim();
-    await refresh();
-    const target = selectedTarget();
-    if (target.gdID !== null) {
-      const active = manager.getActiveSong(target.gdID);
-      setStatus(active
-        ? target.label + ' replacement: ' + active.name + '.'
-        : target.label + ' has no replacement yet. Import an audio file below.');
-    }
+    const active = manager.getActiveSong(target.gdID);
+    setStatus(active
+      ? target.label + ' replacement: ' + active.name + '. Restart the level if it is already running.'
+      : target.label + ' is using its original music.');
   });
 
   fileInput.addEventListener('change', async () => {
@@ -306,12 +271,6 @@ async function start() {
     if (!file) return;
     fileInput.disabled = true;
     const target = selectedTarget();
-    if (target.gdID === null) {
-      setStatus('Choose a valid custom song ID before importing.', true);
-      fileInput.value = '';
-      fileInput.disabled = false;
-      return;
-    }
     setStatus('Importing ' + file.name + ' for ' + target.label + '…');
     try {
       const song = await manager.importSong({ file, gdID: target.gdID, activate: true });
