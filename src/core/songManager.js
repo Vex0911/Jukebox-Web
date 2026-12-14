@@ -235,8 +235,12 @@ export class SongManager extends EventTarget {
       durationMs: Math.round(info.durationMs),
       addedAt: this.#nextTimestamp(),
     };
-    // Re-wrap as a plain Blob: avoids storing a File handle to a disk path.
-    const audio = new Blob([file], { type: song.mimeType });
+    // Materialize the selected File into memory before persisting it. Some Chromium
+    // builds can return a Blob from IndexedDB whose backing file is no longer
+    // readable when arrayBuffer()/FileReader is called. Copying the bytes first
+    // avoids retaining the input File's temporary backing store.
+    const audioBytes = await file.arrayBuffer();
+    const audio = new Blob([audioBytes], { type: song.mimeType });
     await this.#commit({
       songs: { put: [song] },
       audio: { put: [[uniqueID, audio]] },
