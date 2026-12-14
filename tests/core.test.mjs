@@ -213,3 +213,26 @@ test('change events are emitted for each kind of mutation', async () => {
   await m.deleteSong(a.uniqueID);
   assert.deepEqual(seen, ['added', 'activeChanged', 'updated', 'activeChanged', 'deleted']);
 });
+
+
+test('standalone library import: no GD song ID or global replacement slot', async () => {
+  const { m, store } = await makeManager();
+  const song = await m.importSong({ file: file('space-song.mp3'), name: 'Space Song' });
+  assert.equal(song.gdID, null);
+  assert.equal(song.name, 'Space Song');
+  assert.equal(song.active, false);
+  assert.equal(m.list().length, 1);
+  assert.equal(m.groups()[0].gdID, null);
+  assert.equal(m.stats().ids, 0);
+  assert.equal(m.getActiveSong(123), null);
+  assert.equal((await store.getAllSlots()).length, 0);
+  assert.equal((await m.getAudio(song.uniqueID)).size > 0, true);
+});
+
+test('standalone library songs cannot be globally activated', async () => {
+  const { m } = await makeManager();
+  await rejects(
+    m.importSong({ file: file('song.mp3'), activate: true }),
+    'invalid-mode',
+  );
+});
