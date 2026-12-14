@@ -251,6 +251,7 @@ async function start() {
   // the exact target filename; never touch SFX or other built-in tracks.
   const monitor = window.setInterval(() => {
     if (replacementBuffer) applyToLoadedSounds();
+    else if (manager.getActiveSong(TARGET.gdID) && gameContext()) loadActiveReplacement();
   }, 1000);
 
   const api = {
