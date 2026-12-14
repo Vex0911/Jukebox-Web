@@ -1,18 +1,20 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.117.1';
-
 const SUPABASE_URL = 'https://ylojngijqmxudbfqhtll.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_jAYWLkPbrOhKgRn27y8Cgg_IVxZLtGB';
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: {
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: true,
-  },
-});
-
 export async function mountAccountPanel(root) {
   if (!root) return;
+
+  let createClient;
+  try {
+    ({ createClient } = await import('https://esm.sh/@supabase/supabase-js@2.117.1'));
+  } catch (error) {
+    root.textContent = 'Account service could not load. Your local song library is still available.';
+    console.error('Jukebox account module failed to load:', error);
+    return;
+  }
+  const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true },
+  });
 
   root.innerHTML = `
     <section class="account-card" aria-label="Jukebox account">
