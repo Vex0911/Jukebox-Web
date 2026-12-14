@@ -302,3 +302,39 @@ input:focus-visible, select:focus-visible { border-color: var(--focus); }
   .account-panel { flex-basis: 100%; }
   .account-heading { align-items: flex-start; flex-direction: column; gap: 2px; }
 }
+
+/* ---- shared song library --------------------------------------------- */
+.sharing-panel { max-width: 1200px; margin: 22px auto 0; }
+.sharing-intro { color: var(--muted); margin: 4px 0 16px; }
+.sharing-layout { display: grid; grid-template-columns: minmax(240px, .8fr) minmax(0, 1.2fr); gap: 18px; }
+.sharing-upload, .sharing-browse {
+  min-width: 0; padding: 14px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--bg-raised);
+}
+.sharing-upload { display: grid; align-content: start; gap: 10px; }
+.sharing-upload h3, .sharing-browse h3 { margin: 0; font-size: 1rem; }
+.sharing-upload .field { display: grid; gap: 6px; }
+.sharing-upload input, .sharing-upload select, .sharing-browse input {
+  width: 100%; min-height: 40px; padding: 8px 10px;
+  color: var(--text); background: var(--panel); border: 1px solid var(--border);
+  border-radius: 8px; font: inherit;
+}
+.sharing-upload .wide { margin-top: 4px; }
+.sharing-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.shared-song-list { display: grid; gap: 8px; margin-top: 10px; }
+.shared-song {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel);
+}
+.shared-song-info { min-width: 0; }
+.shared-song-title { overflow-wrap: anywhere; }
+.shared-song-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.shared-song-actions .btn { min-height: 34px; padding: 5px 10px; font-size: .85rem; }
+.sharing-message { min-height: 1.2em; margin-top: 10px; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.sharing-message[data-kind="success"] { color: var(--ok); }
+.sharing-message[data-kind="error"] { color: var(--danger); }
+@media (max-width: 760px) {
+  .sharing-layout { grid-template-columns: 1fr; }
+  .shared-song { align-items: flex-start; flex-direction: column; }
+  .shared-song-actions { justify-content: flex-start; }
+}
