@@ -4,6 +4,7 @@
  */
 import { Player } from '../audio/player.js';
 import { mountAccountPanel } from '../auth/account.js';
+import { mountSharedSongs } from '../sharing/sharedSongs.js';
 import { probeAudio } from '../audio/probe.js';
 import { adjustSongID, normalizeSongID } from '../core/ids.js';
 import { SongManager } from '../core/songManager.js';
@@ -18,7 +19,10 @@ import { renderLibrary } from './songList.js';
 const $ = (id) => document.getElementById(id);
 
 export async function startApp() {
-  mountAccountPanel($('account-panel')).catch((error) => console.error('Account panel failed:', error));
+  const accountClientPromise = mountAccountPanel($('account-panel')).catch((error) => {
+    console.error('Account panel failed:', error);
+    return null;
+  });
   // ---- storage: IndexedDB, or a loudly-flagged in-memory fallback ----------
   let store;
   try {
@@ -33,6 +37,9 @@ export async function startApp() {
 
   const manager = new SongManager({ store, probe: probeAudio });
   await manager.init();
+  const accountClient = await accountClientPromise;
+  if (accountClient) mountSharedSongs($('shared-songs-root'), accountClient, manager);
+  else $('shared-songs-root').textContent = 'Shared songs are unavailable because the account service did not load.';
   const player = new Player();
   const playerBar = mountPlayerBar($('player-bar'), player, (id) => manager.getSong(id));
 
